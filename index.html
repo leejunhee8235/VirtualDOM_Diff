@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual DOM / Diff</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-copy-block">
+        <p class="hero-kicker">Krafton Jungle · Week 3</p>
+        <h1>Virtual DOM / Diff</h1>
+        <p class="hero-copy">
+          Mini Page Editor에서 Draft를 수정하고 Patch를 누르면, 변경된 부분만 실제 DOM에 반영됩니다.
+        </p>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <section class="panel controls-panel">
+        <div class="panel-head">
+          <div>
+            <p class="panel-label">Editor Controls</p>
+            <h2>실험 제어 영역</h2>
+          </div>
+          <div id="history-badge" class="history-badge">History 1 / 1</div>
+        </div>
+
+        <div class="control-layout">
+          <div class="control-actions">
+            <div class="control-row">
+              <button id="patch-button" class="action-button action-button-primary" type="button">Patch</button>
+              <button id="undo-button" class="action-button" type="button">Undo</button>
+              <button id="redo-button" class="action-button" type="button">Redo</button>
+              <button id="reset-button" class="action-button action-button-ghost" type="button">Reset</button>
+            </div>
+            <p class="control-help">
+              오른쪽 Draft Editor에서 내용을 바꾸고 <strong>Patch</strong>를 누르면, committed page에는 필요한 부분만 반영됩니다.
+            </p>
+          </div>
+
+          <div class="control-meta">
+            <div class="stats-grid">
+              <article class="stat-card">
+                <span class="stat-label">Committed Nodes</span>
+                <strong id="committed-node-count">0</strong>
+              </article>
+              <article class="stat-card">
+                <span class="stat-label">Draft Nodes</span>
+                <strong id="preview-node-count">0</strong>
+              </article>
+              <article class="stat-card">
+                <span class="stat-label">Last Patch Count</span>
+                <strong id="last-patch-count">0</strong>
+              </article>
+              <article class="stat-card">
+                <span class="stat-label">Current Index</span>
+                <strong id="history-index-text">0</strong>
+              </article>
+            </div>
+
+            <div class="status-strip">
+              <span class="status-title">현재 상태</span>
+              <p id="status-message">페이지 로드 후 실제 DOM을 읽어 초기 Virtual DOM과 Draft state를 생성합니다.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel panel-real">
+        <div class="panel-head">
+          <div>
+            <p class="panel-label">Committed Page</p>
+            <h2>실제 영역</h2>
+          </div>
+        </div>
+        <p class="panel-intro">
+          현재 확정된 DOM입니다. Patch가 성공하면 이 영역에 필요한 부분만 적용되고, 변경된 노드는 잠깐 강조됩니다.
+        </p>
+        <div id="real-dom-root" class="dom-canvas" aria-live="polite">
+          <article class="page-card" data-topic="virtual-dom" data-highlighted="false">
+            <header class="page-card__header">
+              <p class="eyebrow">WEEK 3 LAB</p>
+              <h2 class="page-title">Build a Mini Page Editor</h2>
+            </header>
+            <p class="page-description">
+              Edit the draft page on the right, compare it with the committed page, and patch only the changed DOM nodes.
+            </p>
+            <ul class="feature-list">
+              <li><strong>TEXT</strong> changes labels, titles, and descriptions.</li>
+              <li><strong>PROPS</strong> toggles classes, data attributes, and button state.</li>
+              <li><strong>HISTORY</strong> restores committed snapshots with undo and redo.</li>
+            </ul>
+            <div class="page-actions">
+              <button class="page-cta" type="button" disabled title="This CTA is disabled in the committed page">Patch Workflow Locked</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel panel-editor">
+        <div class="panel-head">
+          <div>
+            <p class="panel-label">Draft Editor</p>
+            <h2>편집 영역</h2>
+          </div>
+        </div>
+        <p class="panel-intro">
+          Draft state를 직접 수정하는 폼입니다. 입력값은 아래 Draft Preview와 즉시 동기화됩니다.
+        </p>
+
+        <form id="draft-form" class="editor-form" autocomplete="off">
+          <div class="form-grid">
+            <label class="field-group">
+              <span class="field-label">Eyebrow</span>
+              <input id="field-eyebrow" name="eyebrow" type="text" placeholder="WEEK 3 LAB" />
+            </label>
+
+            <label class="field-group field-group-wide">
+              <span class="field-label">Title</span>
+              <input id="field-title" name="title" type="text" placeholder="Build a Mini Page Editor" />
+            </label>
+
+            <label class="field-group field-group-wide">
+              <span class="field-label">Description</span>
+              <textarea id="field-description" name="description" rows="4" placeholder="Describe what this page does."></textarea>
+            </label>
+
+            <label class="field-group">
+              <span class="field-label">CTA Text</span>
+              <input id="field-cta-text" name="ctaText" type="text" placeholder="Patch Workflow Locked" />
+            </label>
+
+            <label class="field-group">
+              <span class="field-label">Feature Block Type</span>
+              <select id="field-block-type" name="featureBlockType">
+                <option value="list">List (ul)</option>
+                <option value="section">Section (section)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="toggle-grid">
+            <label class="toggle-card">
+              <input id="field-highlighted" name="highlighted" type="checkbox" />
+              <span class="toggle-copy">
+                <strong>Highlighted Style</strong>
+                <span>class / data attribute 변경으로 PROPS patch를 만듭니다.</span>
+              </span>
+            </label>
+
+            <label class="toggle-card">
+              <input id="field-cta-disabled" name="ctaDisabled" type="checkbox" />
+              <span class="toggle-copy">
+                <strong>CTA Disabled</strong>
+                <span>button disabled / title 속성을 바꿔 실제 props diff를 보여줍니다.</span>
+              </span>
+            </label>
+          </div>
+
+          <div class="feature-editor">
+            <div class="feature-editor__head">
+              <div>
+                <p class="panel-label">Feature Items</p>
+                <h3>리스트 항목 편집</h3>
+              </div>
+              <button id="add-feature-button" class="mini-button" type="button">+ Add Item</button>
+            </div>
+            <p class="panel-note">
+              항목 추가는 ADD, 삭제는 REMOVE patch를 자연스럽게 발생시킵니다.
+            </p>
+            <div id="feature-list-editor" class="feature-field-list"></div>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel panel-preview">
+        <div class="panel-head">
+          <div>
+            <p class="panel-label">Draft Preview</p>
+            <h2>테스트 영역</h2>
+          </div>
+        </div>
+        <p class="panel-intro">
+          이 Preview DOM이 현재 diff 대상입니다. 폼을 수정하면 즉시 다시 렌더링되고, Patch 시 Virtual DOM으로 변환됩니다.
+        </p>
+        <div id="draft-preview" class="dom-canvas"></div>
+      </section>
+
+      <section class="panel panel-log panel-audit">
+        <div class="panel-head">
+          <div>
+            <p class="panel-label">Patch Log</p>
+            <h2>변경 결과</h2>
+          </div>
+        </div>
+        <p class="panel-intro">
+          이번 Patch에서 계산된 patch list입니다. 어떤 path에 어떤 변경이 생겼는지 바로 확인할 수 있습니다.
+        </p>
+        <p id="log-summary" class="log-summary">아직 patch가 실행되지 않았습니다.</p>
+        <div id="patch-log" class="log-list"></div>
+      </section>
+
+      <section class="panel panel-side">
+        <div class="side-stack">
+          <section class="side-card">
+            <div class="panel-head panel-head-inline">
+              <div>
+                <p class="panel-label">Quick Tools</p>
+                <h3>보조 테스트 도구</h3>
+              </div>
+            </div>
+            <p class="panel-note">
+              발표 메인은 폼 편집이지만, 아래 버튼으로 5가지 핵심 diff 케이스를 즉시 재현할 수도 있습니다.
+            </p>
+            <div class="scenario-grid">
+              <button class="scenario-button" data-scenario="text-change" type="button">TEXT</button>
+              <button class="scenario-button" data-scenario="props-change" type="button">PROPS</button>
+              <button class="scenario-button" data-scenario="add-node" type="button">ADD</button>
+              <button class="scenario-button" data-scenario="remove-node" type="button">REMOVE</button>
+              <button class="scenario-button" data-scenario="replace-node" type="button">REPLACE</button>
+            </div>
+          </section>
+
+          <section class="side-card">
+            <div class="panel-head panel-head-inline">
+              <div>
+                <p class="panel-label">Engine Check</p>
+                <h3>내부 검증</h3>
+              </div>
+            </div>
+            <details class="validation-details">
+              <summary class="validation-summary">diff / patch / history 테스트 보기</summary>
+              <p class="panel-note">
+                구현한 핵심 엔진이 기본 케이스를 통과하는지 확인하는 내부 테스트입니다.
+              </p>
+              <div id="test-report" class="test-report"></div>
+            </details>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
